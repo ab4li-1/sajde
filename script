@@ -1,0 +1,457 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local lp = Players.LocalPlayer or Players.PlayerAdded:Wait()
+local pg = lp:WaitForChild("PlayerGui")
+
+if pg:FindFirstChild("AB4LI1Panel") then
+	pg.AB4LI1Panel:Destroy()
+end
+
+local sg = Instance.new("ScreenGui")
+sg.Name = "AB4LI1Panel"
+sg.ResetOnSpawn = false
+sg.DisplayOrder = 999999
+sg.Parent = pg
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 272, 0, 215)
+frame.Position = UDim2.new(0.07, 0, 0.24, 0)
+frame.BackgroundColor3 = Color3.fromRGB(22, 22, 34)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = sg
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 8)
+
+local topBar = Instance.new("Frame")
+topBar.Size = UDim2.new(1, 0, 0, 34)
+topBar.BackgroundColor3 = Color3.fromRGB(32, 32, 48)
+topBar.BorderSizePixel = 0
+topBar.Parent = frame
+Instance.new("UICorner", topBar).CornerRadius = UDim.new(0, 8)
+
+local titleLbl = Instance.new("TextLabel")
+titleLbl.Size = UDim2.new(1, -40, 1, 0)
+titleLbl.Position = UDim2.new(0, 10, 0, 0)
+titleLbl.BackgroundTransparency = 1
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+titleLbl.TextColor3 = Color3.fromRGB(255, 220, 60)
+titleLbl.TextSize = 14
+titleLbl.Font = Enum.Font.SourceSansBold
+titleLbl.Text = "AB4LI-1"
+titleLbl.Parent = topBar
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 26, 0, 26)
+closeBtn.Position = UDim2.new(1, -30, 0, 4)
+closeBtn.BackgroundColor3 = Color3.fromRGB(190, 45, 45)
+closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.TextSize = 15
+closeBtn.Font = Enum.Font.SourceSansBold
+closeBtn.Text = "×"
+closeBtn.Parent = topBar
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
+
+closeBtn.MouseButton1Click:Connect(function()
+	sg:Destroy()
+end)
+
+local info = Instance.new("TextLabel")
+info.Size = UDim2.new(1, -12, 0, 40)
+info.Position = UDim2.new(0, 6, 0, 38)
+info.BackgroundTransparency = 1
+info.TextWrapped = true
+info.TextColor3 = Color3.fromRGB(225, 225, 240)
+info.TextSize = 11
+info.Font = Enum.Font.SourceSansBold
+info.Text = "آماده | ساخت سریع + پارت جدا بغل هم + صف عقب‌تر"
+info.Parent = frame
+
+local parts = {}
+local busy = false
+local CLASSIC_SMILE = "rbxasset://textures/face.png"
+
+local function getEp()
+	local char = lp.Character
+	local bp = lp:FindFirstChild("Backpack")
+	for _, c in ipairs({char, bp, ReplicatedStorage, Workspace}) do
+		if c then
+			for _, v in ipairs(c:GetDescendants()) do
+				if (v:IsA("RemoteFunction") or v:IsA("RemoteEvent")) and v.Name == "ServerEndpoint" then
+					return v
+				end
+			end
+		end
+	end
+	for _, c in ipairs({char, bp, ReplicatedStorage, Workspace}) do
+		if c then
+			for _, v in ipairs(c:GetDescendants()) do
+				if v:IsA("RemoteFunction") or v:IsA("RemoteEvent") then
+					local n = string.lower(v.Name)
+					if string.find(n, "sync", 1, true)
+						or string.find(n, "f3x", 1, true)
+						or string.find(n, "btool", 1, true)
+						or string.find(n, "build", 1, true) then
+						return v
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function callEp(ep, ...)
+	if not ep then return nil end
+	if ep:IsA("RemoteFunction") then
+		local ok, r = pcall(function(...)
+			return ep:InvokeServer(...)
+		end, ...)
+		return ok and r or nil
+	elseif ep:IsA("RemoteEvent") then
+		local ok = pcall(function(...)
+			ep:FireServer(...)
+		end, ...)
+		return ok and true or nil
+	end
+	return nil
+end
+
+-- ساخت سریع پارت جداگانه و هم‌تراز در کنار هم
+local function makeP(ep, cf, sz, col, mat)
+	local p = callEp(ep, "CreatePart", "Normal", cf, Workspace)
+	if type(p) == "table" then p = p[1] end
+	if typeof(p) ~= "Instance" or not p:IsA("BasePart") then return nil end
+
+	table.insert(parts, p)
+	pcall(function()
+		callEp(ep, "SyncAnchor", {{Part = p, Anchored = true}})
+		callEp(ep, "SyncCollision", {{Part = p, CanCollide = true}})
+		callEp(ep, "SyncResize", {{Part = p, CFrame = cf, Size = sz}})
+		callEp(ep, "SyncMove", {{Part = p, CFrame = cf}})
+		callEp(ep, "SyncColor", {{Part = p, Color = col, UnionColoring = false}})
+		callEp(ep, "SyncMaterial", {{Part = p, Material = mat or Enum.Material.SmoothPlastic, Transparency = 0}})
+	end)
+	return p
+end
+
+local function addFaceTexture(ep, headPart, faceTex)
+	if not headPart then return end
+	local tex = (faceTex and faceTex ~= "") and faceTex or CLASSIC_SMILE
+	local okDecal = false
+	pcall(function()
+		local r = callEp(ep, "CreateDecals", {{Part = headPart, Face = Enum.NormalId.Front}})
+		local dec = (type(r) == "table" and r[1]) or (typeof(r) == "Instance" and r)
+		if dec and dec:IsA("Decal") then
+			callEp(ep, "SyncDecal", {{Decal = dec, Texture = tex, Transparency = 0}})
+			okDecal = true
+		end
+	end)
+	if not okDecal then
+		pcall(function()
+			local d = Instance.new("Decal")
+			d.Face = Enum.NormalId.Front
+			d.Texture = tex
+			d.Parent = headPart
+		end)
+	end
+end
+
+-- ساخت سر گردتر با پارت‌های جدا بغل هم
+local function buildRoundedHead(ep, cf, sz, col)
+	local core = makeP(ep, cf, Vector3.new(sz.X * 0.9, sz.Y * 0.9, sz.Z * 0.9), col, Enum.Material.SmoothPlastic)
+	makeP(ep, cf, Vector3.new(sz.X * 0.72, sz.Y * 1.0, sz.Z * 0.72), col, Enum.Material.SmoothPlastic)
+	makeP(ep, cf, Vector3.new(sz.X * 1.0, sz.Y * 0.72, sz.Z * 0.72), col, Enum.Material.SmoothPlastic)
+	makeP(ep, cf, Vector3.new(sz.X * 0.72, sz.Y * 0.72, sz.Z * 1.0), col, Enum.Material.SmoothPlastic)
+	return core
+end
+
+-- ساخت کلاه بسکتبال با جزئیات و نوار/لوگوی سفید وسط
+local function buildBasketballCap(ep, cf, sz, capCol)
+	local baseCol = capCol or Color3.fromRGB(22, 22, 26)
+	makeP(ep, cf, Vector3.new(sz.X * 0.96, sz.Y * 0.85, sz.Z * 0.96), baseCol, Enum.Material.SmoothPlastic)
+	makeP(ep, cf * CFrame.new(0, sz.Y * 0.24, 0), Vector3.new(sz.X * 0.76, sz.Y * 0.42, sz.Z * 0.76), baseCol, Enum.Material.SmoothPlastic)
+	makeP(ep, cf * CFrame.new(0, -(sz.Y * 0.34), -(sz.Z * 0.52)), Vector3.new(sz.X * 0.92, math.max(0.14, sz.Y * 0.18), sz.Z * 0.45), baseCol:Lerp(Color3.fromRGB(15, 15, 20), 0.25), Enum.Material.SmoothPlastic)
+	makeP(ep, cf * CFrame.new(0, 0.04 * sz.Y, -(sz.Z * 0.49)), Vector3.new(sz.X * 0.58, math.max(0.16, sz.Y * 0.32), 0.08), Color3.fromRGB(255, 255, 255), Enum.Material.SmoothPlastic)
+	makeP(ep, cf * CFrame.new(0, 0.04 * sz.Y, -(sz.Z * 0.52)), Vector3.new(sz.X * 0.28, math.max(0.09, sz.Y * 0.13), 0.06), baseCol, Enum.Material.SmoothPlastic)
+end
+
+-- استخراج دقیق رنگ، فیس و کلاه کاراکتر خودت
+local function getMyExactData(char)
+	local d = {
+		headCol = Color3.fromRGB(240, 200, 165),
+		torsoCol = Color3.fromRGB(50, 120, 220),
+		lArmCol = Color3.fromRGB(240, 200, 165),
+		rArmCol = Color3.fromRGB(240, 200, 165),
+		lLegCol = Color3.fromRGB(50, 55, 70),
+		rLegCol = Color3.fromRGB(50, 55, 70),
+		faceTex = CLASSIC_SMILE,
+		headSz = Vector3.new(1.3, 1.3, 1.3),
+		torsoSz = Vector3.new(2, 2, 1),
+		armSz = Vector3.new(1, 2, 1),
+		legSz = Vector3.new(1, 2, 1),
+		capCol = Color3.fromRGB(22, 22, 26),
+		capOffset = Vector3.new(0, 0.85, 0),
+		capSize = Vector3.new(1.42, 0.62, 1.42),
+	}
+	if not char then return d end
+
+	local head = char:FindFirstChild("Head")
+	if head and head:IsA("BasePart") then
+		d.headCol = head.Color
+		local dec = head:FindFirstChildOfClass("Decal")
+		if dec and dec.Texture ~= "" then
+			d.faceTex = dec.Texture
+		end
+	end
+
+	local torso = char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
+	if torso and torso:IsA("BasePart") then
+		d.torsoCol = torso.Color
+		d.torsoSz = torso.Size
+	end
+
+	local lArm = char:FindFirstChild("Left Arm") or char:FindFirstChild("LeftUpperArm")
+	if lArm and lArm:IsA("BasePart") then
+		d.lArmCol = lArm.Color
+		d.armSz = lArm.Size
+	end
+
+	local rArm = char:FindFirstChild("Right Arm") or char:FindFirstChild("RightUpperArm")
+	if rArm and rArm:IsA("BasePart") then
+		d.rArmCol = rArm.Color
+	end
+
+	local lLeg = char:FindFirstChild("Left Leg") or char:FindFirstChild("LeftUpperLeg")
+	if lLeg and lLeg:IsA("BasePart") then
+		d.lLegCol = lLeg.Color
+		d.legSz = lLeg.Size
+	end
+
+	local rLeg = char:FindFirstChild("Right Leg") or char:FindFirstChild("RightUpperLeg")
+	if rLeg and rLeg:IsA("BasePart") then
+		d.rLegCol = rLeg.Color
+	end
+
+	local bc = char:FindFirstChildOfClass("BodyColors")
+	if bc then
+		d.headCol = bc.HeadColor3
+		d.torsoCol = bc.TorsoColor3
+		d.lArmCol = bc.LeftArmColor3
+		d.rArmCol = bc.RightArmColor3
+		d.lLegCol = bc.LeftLegColor3
+		d.rLegCol = bc.RightLegColor3
+	end
+
+	for _, child in ipairs(char:GetChildren()) do
+		if child:IsA("Accessory") then
+			local handle = child:FindFirstChild("Handle")
+			if handle and handle:IsA("BasePart") then
+				if handle.Color ~= Color3.fromRGB(255, 255, 255) then
+					d.capCol = handle.Color
+				end
+				if head and head:IsA("BasePart") then
+					local raw = head.CFrame:PointToObjectSpace(handle.Position)
+					d.capOffset = Vector3.new(
+						math.clamp(raw.X, -0.7, 0.7),
+						math.clamp(raw.Y, 0.35, 1.25),
+						math.clamp(raw.Z, -0.7, 0.7)
+					)
+				end
+				d.capSize = Vector3.new(
+					math.clamp(handle.Size.X, 1.15, 2.1),
+					math.clamp(handle.Size.Y, 0.45, 1.0),
+					math.clamp(handle.Size.Z, 1.15, 2.1)
+				)
+				break
+			end
+		end
+	end
+
+	return d
+end
+
+-- ساخت کاراکتر پارت‌به‌پارت و متصل/بغل هم
+local function buildFig(ep, baseCF, scale, prostrating, st)
+	local legSz = st.legSz * scale
+	local torsoSz = st.torsoSz * scale
+	local armSz = st.armSz * scale
+	local headSz = st.headSz * scale
+	local faceToUse = st.faceTex or CLASSIC_SMILE
+
+	if not prostrating then
+		makeP(ep, baseCF * CFrame.new(-(torsoSz.X * 0.25), legSz.Y * 0.5, 0), legSz, st.lLegCol)
+		makeP(ep, baseCF * CFrame.new((torsoSz.X * 0.25), legSz.Y * 0.5, 0), legSz, st.rLegCol)
+
+		local hipCF = baseCF * CFrame.new(0, legSz.Y, 0)
+		local torsoCF = hipCF * CFrame.new(0, torsoSz.Y * 0.5, 0)
+		makeP(ep, torsoCF, torsoSz, st.torsoCol)
+
+		makeP(ep, torsoCF * CFrame.new(-(torsoSz.X * 0.5 + armSz.X * 0.5), 0, 0), armSz, st.lArmCol)
+		makeP(ep, torsoCF * CFrame.new((torsoSz.X * 0.5 + armSz.X * 0.5), 0, 0), armSz, st.rArmCol)
+
+		local headCF = hipCF * CFrame.new(0, torsoSz.Y + (headSz.Y * 0.55), 0)
+		local hp = buildRoundedHead(ep, headCF, headSz, st.headCol)
+		addFaceTexture(ep, hp, faceToUse)
+
+		if st.hasCap then
+			buildBasketballCap(ep, headCF * CFrame.new(st.capOffset * scale), st.capSize * scale, st.capCol)
+		end
+	else
+		makeP(ep, baseCF * CFrame.new(-(torsoSz.X * 0.25), legSz.Y * 0.35, legSz.Z * 0.55) * CFrame.Angles(math.rad(-75), 0, 0), legSz, st.lLegCol)
+		makeP(ep, baseCF * CFrame.new((torsoSz.X * 0.25), legSz.Y * 0.35, legSz.Z * 0.55) * CFrame.Angles(math.rad(-75), 0, 0), legSz, st.rLegCol)
+
+		local hipCF = baseCF * CFrame.new(0, legSz.Y * 0.55, legSz.Z * 0.3)
+		local bodyPivot = hipCF * CFrame.Angles(math.rad(-88), 0, 0)
+
+		makeP(ep, bodyPivot * CFrame.new(0, torsoSz.Y * 0.5, 0), torsoSz, st.torsoCol)
+		makeP(ep, bodyPivot * CFrame.new(-(torsoSz.X * 0.5 + armSz.X * 0.5), torsoSz.Y * 0.65, -armSz.Z * 0.3) * CFrame.Angles(math.rad(-25), 0, 0), armSz, st.lArmCol)
+		makeP(ep, bodyPivot * CFrame.new((torsoSz.X * 0.5 + armSz.X * 0.5), torsoSz.Y * 0.65, -armSz.Z * 0.3) * CFrame.Angles(math.rad(-25), 0, 0), armSz, st.rArmCol)
+
+		local headCF = bodyPivot * CFrame.new(0, torsoSz.Y + (headSz.Y * 0.48), 0) * CFrame.Angles(math.rad(-25), 0, 0)
+		local hp = buildRoundedHead(ep, headCF, headSz, st.headCol)
+		addFaceTexture(ep, hp, faceToUse)
+
+		if st.hairColor then
+			makeP(ep, headCF * CFrame.new(0, headSz.Y * 0.42, headSz.Z * 0.1), Vector3.new(headSz.X * 1.0, headSz.Y * 0.38, headSz.Z * 1.0), st.hairColor)
+		end
+		if st.hasCloneCap then
+			buildBasketballCap(ep, headCF * CFrame.new(0, headSz.Y * 0.62, 0), Vector3.new(headSz.X * 1.12, headSz.Y * 0.48, headSz.Z * 1.12), st.cloneCapCol)
+		end
+	end
+end
+
+local function buildCarpet(ep, originCF, width, length)
+	makeP(ep, originCF * CFrame.new(0, 0.08, 0), Vector3.new(width, 0.16, length), Color3.fromRGB(22, 92, 62), Enum.Material.Fabric)
+	local bCol = Color3.fromRGB(218, 178, 55)
+	makeP(ep, originCF * CFrame.new(0, 0.1, -(length * 0.5)), Vector3.new(width + 0.4, 0.22, 0.4), bCol)
+	makeP(ep, originCF * CFrame.new(0, 0.1, (length * 0.5)), Vector3.new(width + 0.4, 0.22, 0.4), bCol)
+	makeP(ep, originCF * CFrame.new(-(width * 0.5), 0.1, 0), Vector3.new(0.4, 0.22, length), bCol)
+	makeP(ep, originCF * CFrame.new((width * 0.5), 0.1, 0), Vector3.new(0.4, 0.22, length), bCol)
+end
+
+local function spawnScene()
+	if busy then return end
+	busy = true
+
+	local ep = getEp()
+	local root = lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+	if not ep or not root then
+		info.Text = "ابزار BTools/F3X یا کاراکتر پیدا نشد"
+		busy = false
+		return
+	end
+
+	info.Text = "در حال ساخت سریع..."
+	local myData = getMyExactData(lp.Character)
+
+	local giantPosCF = root.CFrame * CFrame.new(0, -3.0, -18.0)
+	local giantCF = giantPosCF * CFrame.Angles(0, math.pi, 0)
+
+	buildFig(ep, giantCF, 4.4, false, {
+		headCol = myData.headCol,
+		torsoCol = myData.torsoCol,
+		lArmCol = myData.lArmCol,
+		rArmCol = myData.rArmCol,
+		lLegCol = myData.lLegCol,
+		rLegCol = myData.rLegCol,
+		faceTex = myData.faceTex,
+		headSz = myData.headSz,
+		torsoSz = myData.torsoSz,
+		armSz = myData.armSz,
+		legSz = myData.legSz,
+		hasCap = true,
+		capCol = myData.capCol,
+		capOffset = myData.capOffset,
+		capSize = myData.capSize,
+	})
+
+	-- صف‌ها عقب‌تر برده شدند و با سرعت بیشتر ساخته می‌شوند
+	local rows = 3
+	local colsPerRow = 6
+	local colSpacing = 3.6
+	local rowSpacing = 4.6
+	local firstFrontDist = 13.5 -- فاصله بیشتر به سمت عقب‌تر از کپی بزرگ
+
+	local carpetWidth = (colsPerRow * colSpacing) + 5.0
+	local carpetLength = (rows * rowSpacing) + 5.0
+	local carpetCenterCF = giantPosCF * CFrame.new(0, 0, firstFrontDist + ((rows - 1) * rowSpacing * 0.5))
+	buildCarpet(ep, carpetCenterCF, carpetWidth, carpetLength)
+
+	local shirts = {Color3.fromRGB(220, 65, 65), Color3.fromRGB(55, 170, 105), Color3.fromRGB(225, 175, 45), Color3.fromRGB(135, 70, 215), Color3.fromRGB(45, 150, 220)}
+	local hats = {Color3.fromRGB(30, 30, 40), Color3.fromRGB(190, 45, 45), Color3.fromRGB(40, 125, 195), Color3.fromRGB(215, 175, 35)}
+	local hairs = {Color3.fromRGB(35, 25, 20), Color3.fromRGB(95, 60, 35), Color3.fromRGB(185, 145, 75)}
+
+	for r = 1, rows do
+		local distFromGiant = firstFrontDist + ((r - 1) * rowSpacing)
+		local centerOffset = ((colsPerRow - 1) * 0.5) * colSpacing
+		for c = 1, colsPerRow do
+			local xPos = ((c - 1) * colSpacing) - centerOffset
+			local rSkin = Color3.fromRGB(math.random(190, 245), math.random(150, 205), math.random(120, 175))
+			local rShirt = shirts[math.random(1, #shirts)]
+			local rHair = hairs[math.random(1, #hairs)]
+			local rHat = hats[math.random(1, #hats)]
+
+			local memberCF = giantPosCF * CFrame.new(xPos, 0, distFromGiant)
+			buildFig(ep, memberCF, 1.05, true, {
+				headCol = rSkin,
+				torsoCol = rShirt,
+				lArmCol = rSkin,
+				rArmCol = rSkin,
+				lLegCol = Color3.fromRGB(42, 46, 60),
+				rLegCol = Color3.fromRGB(42, 46, 60),
+				faceTex = CLASSIC_SMILE,
+				headSz = myData.headSz,
+				torsoSz = myData.torsoSz,
+				armSz = myData.armSz,
+				legSz = myData.legSz,
+				hairColor = rHair,
+				hasCloneCap = (c % 2 == 0),
+				cloneCapCol = rHat,
+			})
+		end
+	end
+
+	info.Text = "سریع ساخته شد! (" .. tostring(#parts) .. " پارت)"
+	busy = false
+end
+
+local function clearScene()
+	if busy then return end
+	local ep = getEp()
+	if ep and #parts > 0 then
+		pcall(function() callEp(ep, "Remove", parts) end)
+	end
+	parts = {}
+	info.Text = "حذف شد"
+end
+
+local b1 = Instance.new("TextButton")
+b1.Size = UDim2.new(0.88, 0, 0, 44)
+b1.Position = UDim2.new(0.06, 0, 0.42, 0)
+b1.BackgroundColor3 = Color3.fromRGB(0, 140, 230)
+b1.TextColor3 = Color3.fromRGB(255, 255, 255)
+b1.TextSize = 14
+b1.Font = Enum.Font.SourceSansBold
+b1.Text = "ساخت کپی بزرگ + صف سجده"
+b1.Parent = frame
+Instance.new("UICorner", b1).CornerRadius = UDim.new(0, 6)
+
+local b2 = Instance.new("TextButton")
+b2.Size = UDim2.new(0.88, 0, 0, 40)
+b2.Position = UDim2.new(0.06, 0, 0.68, 0)
+b2.BackgroundColor3 = Color3.fromRGB(195, 50, 50)
+b2.TextColor3 = Color3.fromRGB(255, 255, 255)
+b2.TextSize = 14
+b2.Font = Enum.Font.SourceSansBold
+b2.Text = "حذف"
+b2.Parent = frame
+Instance.new("UICorner", b2).CornerRadius = UDim.new(0, 6)
+
+b1.MouseButton1Click:Connect(function()
+	task.spawn(spawnScene)
+end)
+
+b2.MouseButton1Click:Connect(clearScene)
